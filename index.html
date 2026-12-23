@@ -1272,5 +1272,77 @@ afficherBord();
 
 appliquerCfg();
 </script>
+<style>#sz button,#rb button{margin:5px 0;width:100%;padding:13px}#sz .g{display:grid;grid-template-columns:1fr 1fr;gap:8px}#sz input,#rb input{width:100%}body.ro #sz{display:none}#rb img{max-width:100%;border-radius:8px}</style>
+<script>
+(function(){
+const $=i=>document.getElementById(i), esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const old=$("boucle").closest(".carte"), page=$("p-animaux");
+[old,$("q-fic").closest(".carte"),$("g-boucles").closest(".carte")].forEach(e=>e.style.display="none");
+const rb=document.createElement("div"); rb.className="carte"; rb.id="rb";
+const sz=document.createElement("div"); sz.className="carte"; sz.id="sz";
+page.insertBefore(rb,old); page.insertBefore(sz,old);
+let a={}, i=0, photo=null;
+const Q=[
+ ["boucle","Numéro de boucle"],["photo","Photo"],
+ ["race","Race",["Sardi","Timahdit","Béni Guil","D'man","Boujaad","Croisé","Autre"]],
+ ["categorie","Catégorie",["Brebis","Bélier","Agnelle","Agneau"]],
+ ["age","Âge"],["poids","Poids vif (kg)"],
+ ["etat","État physiologique",["Vide","Saillie","Gestante","Allaitante","Tarie"],x=>x.categorie==="Brebis"],
+ ["nec","NEC : note d’état corporel",["1","1,5","2","2,5","3","3,5","4","4,5","5"]],
+ ["mere","N° de boucle de la mère",null,x=>/^Agne/.test(x.categorie)],
+ ["type","Type de naissance",["Simple","Double","Triple"],x=>/^Agne/.test(x.categorie)],
+ ["fin","Vérification"]];
+const btn=(t,f,p)=>{const b=document.createElement("button");b.type="button";b.textContent=t;if(!f)return b;b.onclick=f;(p||sz).appendChild(b);return b;};
+const champ=(type,v)=>{const e=document.createElement("input");e.type=type;e.value=v||"";if(type!=="date")e.inputMode=type==="number"?"decimal":"numeric";sz.appendChild(e);return e;};
+function va(d){i+=d;while(Q[i]&&Q[i][3]&&!Q[i][3](a))i+=d;rendre();}
+function fichier(cam,cb){const e=document.createElement("input");e.type="file";e.accept="image/*";if(cam)e.capture="environment";e.onchange=()=>{if(e.files[0])cb(e.files[0]);};e.click();}
+function rendre(){
+ const [k,t,opts]=Q[i]; sz.innerHTML="<b>Ajouter un animal</b><p>"+t+"</p>";
+ if(opts){const g=document.createElement("div");g.className="g";sz.appendChild(g);opts.forEach(o=>btn(o,()=>{a[k]=o;va(1);},g));if(k!=="race"&&k!=="categorie")btn("Ignorer",()=>{delete a[k];va(1);});}
+ else if(k==="boucle"){const e=champ("text",a.boucle);btn("Suivant",()=>{const v=e.value.trim();if(!v)return alert("Saisissez le numéro de boucle");if(animaux.some(x=>x.boucle===v))return alert("Cette boucle existe déjà");a.boucle=v;va(1);});}
+ else if(k==="photo"){const prendre=c=>fichier(c,f=>reduire(f,d=>{photo=d;va(1);}));btn("📷 Prendre une photo",()=>prendre(true));btn("📎 Joindre un fichier",()=>prendre(false));btn("Ignorer",()=>va(1));}
+ else if(k==="age"){sz.insertAdjacentHTML("beforeend","<p class='petit'>Date de naissance (JJ/MM/AAAA)</p>");const e=champ("date",a.naissance);btn("Valider la date",()=>{if(!e.value)return alert("Choisissez la date");a.naissance=e.value;delete a.dents;va(1);});
+  sz.insertAdjacentHTML("beforeend","<p class='petit'>ou dentition (âge indicatif)</p>");["Dents de lait (< 15 mois)","2 dents (1 à 1,5 an)","4 dents (1,5 à 2 ans)","6 dents (2,5 à 3 ans)","8 dents, bouche faite (3 ans et +)","Bouche usée (âgé)"].forEach(o=>btn(o,()=>{a.dents=o;delete a.naissance;va(1);}));btn("Ignorer",()=>va(1));}
+ else if(k==="poids"||k==="mere"){const e=champ(k==="poids"?"number":"text",a[k]);btn("Suivant",()=>{a[k]=e.value.trim();va(1);});btn("Ignorer",()=>{delete a[k];va(1);});}
+ else{const r=[a.boucle,a.categorie,a.race,a.dents||a.naissance,a.poids&&a.poids+" kg",a.etat,a.nec&&"NEC "+a.nec,a.mere&&"mère "+a.mere,a.type,photo&&"avec photo"].filter(Boolean);
+  sz.insertAdjacentHTML("beforeend","<p>"+r.map(esc).join("<br>")+"</p>");btn("✅ Enregistrer et animal suivant",enregistrer);}
+ if(i>0)btn("← Retour",()=>va(-1));
+}
+function enregistrer(){
+ if(animaux.some(x=>x.boucle===a.boucle))return alert("Cette boucle existe déjà");
+ const ag=/^Agne/.test(a.categorie), o={id:Date.now(),boucle:a.boucle,categorie:a.categorie,race:a.race,naissance:a.naissance||"",mere:ag&&a.mere||"",dents:a.dents||"",etat:a.categorie==="Brebis"&&a.etat||"",nec:a.nec||"",type:ag&&a.type||""};
+ o.remarque=[o.dents,o.etat,o.nec&&"NEC "+o.nec,o.type&&"Naissance "+o.type.toLowerCase()].filter(Boolean).join(" · ");
+ animaux.push(o);sauver();
+ const p=parseFloat(String(a.poids||"").replace(",","."));if(p>0){pesees.push({id:Date.now()+1,boucle:o.boucle,date:new Date().toISOString().slice(0,10),poids:p});sauverPesees();afficherPesees();}
+ if(photo)garderPhoto(o.boucle,photo);
+ afficher();a={race:o.race};photo=null;i=0;rendre();alert("Animal "+o.boucle+" enregistré");
+}
+/* recherche */
+rb.innerHTML="<b>Rechercher un animal</b>";
+btn("📷 Photographier la boucle",()=>fichier(true,lire),rb);
+rb.insertAdjacentHTML("beforeend","<input id='rb-n' inputmode='numeric' placeholder='ou tapez le numéro'><div id='rb-r'></div>");
+$("rb-n").oninput=()=>chercher([$("rb-n").value.trim()]);
+const net=s=>String(s).replace(/\D/g,"").replace(/^0+/,"");
+function chercher(nums){
+ const n=nums.map(net).filter(Boolean), r=$("rb-r");
+ if(!n.length){r.innerHTML="";return;}
+ let l=animaux.filter(x=>n.includes(net(x.boucle)));
+ if(!l.length)l=animaux.filter(x=>{const b=net(x.boucle);return b.length>1&&n.some(v=>v.length>2&&(v.endsWith(b)||b.endsWith(v)));}).slice(0,5);
+ const der=derniersPoids();
+ r.innerHTML=l.length?l.map(x=>"<hr>"+(photos[x.boucle]?"<img src='"+photos[x.boucle]+"'>":"")+"<p><b>"+esc(x.boucle)+"</b> — "+esc(x.categorie)+"<br>Race : "+esc(x.race||"à compléter")+"<br>Âge : "+esc(x.naissance||x.dents||"non saisi")+(der[x.boucle]?"<br>Dernier poids : "+der[x.boucle].w+" kg ("+der[x.boucle].d+")":"")+(x.mere?"<br>Mère : "+esc(x.mere):"")+(x.remarque?"<br>📝 "+esc(x.remarque):"")+"</p>").join(""):"<p>Aucun animal trouvé.</p>";
+}
+let ocr=null;
+async function lire(f){
+ const r=$("rb-r");r.innerHTML="<p>Lecture en cours…</p>";
+ try{
+  if(!ocr)ocr=new Promise((ok,ko)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";s.onload=ok;s.onerror=ko;document.head.appendChild(s);}).then(async()=>{const w=await Tesseract.createWorker("eng");await w.setParameters({tessedit_char_whitelist:"0123456789",tessedit_pageseg_mode:"11"});return w;});
+  const w=await ocr, t=(await w.recognize(f)).data.text, nums=t.match(/\d+/g)||[];
+  if(!nums.length){r.innerHTML="<p>Numéro illisible. Reprenez la photo de près, ou tapez le numéro.</p>";return;}
+  chercher(nums);r.insertAdjacentHTML("afterbegin","<p class='petit'>Numéros lus : "+nums.join(", ")+". Vérifiez sur la boucle.</p>");
+ }catch(e){ocr=null;r.innerHTML="<p>Lecture impossible (internet ?). Tapez le numéro.</p>";}
+}
+rendre();
+})();
+</script>
 </body>
 </html>
