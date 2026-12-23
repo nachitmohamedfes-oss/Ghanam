@@ -532,7 +532,7 @@ afficherLuttes = function(){
   lotsAff = Object.values(g);
   const el = document.getElementById("liste-lots"); if(!el) return;
   el.innerHTML = lotsAff.map((x, i) => { const n = s => x.l.filter(l => l.statut === s).length;
-    return `<div class="carte"><b>${x.nom}</b> · ${x.date} · bélier ${x.bel}<br><span class="petit">${x.l.length} brebis : ${n("En attente")} en attente · ${n("Gestante")} gestantes · ${n("Vide")} vides · ${n("Agnelée")} agnelées</span>${n("En attente") ? `<button onclick="lotGestant(${i})" style="margin-top:8px">Marquer le lot « gestant »</button>` : ""}</div>`; }).join("");
+    return `<div class="carte"><b>${x.nom}</b> · ${x.date} · bélier ${x.bel}<br><span class="petit">${x.l.length} brebis : ${n("En attente")} en attente · ${n("Gestante")} gestantes · ${n("Vide")} vides · ${n("Agnelée")} agnelées</span>${n("En attente") ? `<button onclick="lotGestant(${i})" style="margin-top:8px">Marquer le lot « gestant »</button>` : ""}<button class="mod" onclick="modLot(${i})" style="margin-top:8px;width:100%">✏️ Modifier le lot</button></div>`; }).join("");
 };
 const remplirListes0 = remplirListes;
 remplirListes = function(){ remplirListes0(); remplirLot(); afficherPesLot(); apercuSoinLot(); };
@@ -1342,6 +1342,45 @@ async function lire(f){
  }catch(e){ocr=null;r.innerHTML="<p>Lecture impossible (internet ?). Tapez le numéro.</p>";}
 }
 rendre();
+})();
+</script>
+<script>
+(function(){
+const $=i=>document.getElementById(i), net=s=>String(s).replace(/\D/g,"").replace(/^0+/,"");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const ed=document.createElement("div"); ed.className="carte"; ed.style.display="none";
+$("liste-lots").parentNode.insertBefore(ed,$("liste-lots"));
+let nom="", date="";
+const membres=()=>luttes.filter(l=>l.lot===nom&&l.date===date);
+function btn(t,f,p){const b=document.createElement("button");b.type="button";b.className="mod";b.textContent=t;b.style.cssText="width:auto;margin:3px;padding:7px 10px;font-size:14px";b.onclick=f;p.appendChild(b);}
+function maj(){sauverLuttes();afficherLuttes();rendre();}
+function rendre(){
+  ed.style.display="";
+  ed.innerHTML="<b>Modifier le lot</b><label>Nom du lot</label><input id='ml-nom' value='"+esc(nom)+"'><div id='ml-a'></div><label>Ajouter une brebis : numéro de boucle</label><input id='ml-q' inputmode='numeric'><div id='ml-r'></div><p class='petit'>Dans le lot : "+membres().length+" (touchez un numéro pour le retirer)</p><div id='ml-m'></div><div id='ml-f'></div>";
+  btn("Enregistrer le nom",()=>{
+    const v=$("ml-nom").value.trim(); if(!v||v===nom)return;
+    if(luttes.some(l=>l.lot===v&&l.date===date)&&!confirm("Un lot « "+v+" » existe déjà à cette date. Réunir les deux ?"))return;
+    membres().forEach(l=>l.lot=v); nom=v; maj();
+  },$("ml-a"));
+  membres().forEach(x=>btn(x.brebis+" ✕",()=>{
+    if(!confirm("Retirer "+x.brebis+" du lot ?"+(x.statut!=="En attente"?" Son suivi ("+x.statut+") sera effacé.":"")))return;
+    luttes=luttes.filter(l=>l.id!==x.id); maj(); if(!membres().length)ed.style.display="none";
+  },$("ml-m")));
+  $("ml-q").oninput=()=>{
+    const q=net($("ml-q").value), r=$("ml-r"); r.innerHTML=""; if(!q)return;
+    const dans=new Set(membres().map(l=>l.brebis));
+    const l=animaux.filter(a=>(a.categorie==="Brebis"||a.categorie==="Agnelle")&&!dans.has(a.boucle)&&net(a.boucle).includes(q)).sort((a,b)=>(net(b.boucle)===q)-(net(a.boucle)===q)).slice(0,8);
+    if(!l.length){r.textContent="Aucune brebis trouvée hors du lot.";return;}
+    l.forEach(a=>btn("+ "+a.boucle,()=>{
+      const autre=luttes.find(x=>x.brebis===a.boucle&&(x.statut==="En attente"||x.statut==="Gestante"));
+      if(autre&&!confirm(a.boucle+" a déjà une lutte en cours ("+(autre.lot||autre.date)+"). L’ajouter quand même ?"))return;
+      const m=membres()[0]; if(!m)return;
+      luttes.push({id:Date.now(),brebis:a.boucle,belier:m.belier,date:date,statut:"En attente",dateAgn:"",nbAgn:"",lot:nom}); maj();
+    },r));
+  };
+  btn("Fermer",()=>{ed.style.display="none";},$("ml-f"));
+}
+window.modLot=g=>{nom=lotsAff[g].nom;date=lotsAff[g].date;rendre();ed.scrollIntoView();};
 })();
 </script>
 </body>
