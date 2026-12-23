@@ -1272,7 +1272,7 @@ afficherBord();
 
 appliquerCfg();
 </script>
-<style>#sz button,#rb button{margin:5px 0;width:100%;padding:13px}#sz .g{display:grid;grid-template-columns:1fr 1fr;gap:8px}#sz input,#rb input{width:100%}body.ro #sz{display:none}#rb img{max-width:100%;border-radius:8px}</style>
+<style>#sz button{display:inline-block;width:auto;margin:3px;padding:8px 11px;font-size:14px}#rb button{width:100%;margin:4px 0;padding:9px;font-size:14px}#sz .g{display:flex;flex-wrap:wrap}#sz input,#rb input{width:100%}body.ro #sz{display:none}#rb img{max-width:100%;border-radius:8px}</style>
 <script>
 (function(){
 const $=i=>document.getElementById(i), esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -1302,7 +1302,7 @@ function rendre(){
  else if(k==="boucle"){const e=champ("text",a.boucle);btn("Suivant",()=>{const v=e.value.trim();if(!v)return alert("Saisissez le numéro de boucle");if(animaux.some(x=>x.boucle===v))return alert("Cette boucle existe déjà");a.boucle=v;va(1);});}
  else if(k==="photo"){const prendre=c=>fichier(c,f=>reduire(f,d=>{photo=d;va(1);}));btn("📷 Prendre une photo",()=>prendre(true));btn("📎 Joindre un fichier",()=>prendre(false));btn("Ignorer",()=>va(1));}
  else if(k==="age"){sz.insertAdjacentHTML("beforeend","<p class='petit'>Date de naissance (JJ/MM/AAAA)</p>");const e=champ("date",a.naissance);btn("Valider la date",()=>{if(!e.value)return alert("Choisissez la date");a.naissance=e.value;delete a.dents;va(1);});
-  sz.insertAdjacentHTML("beforeend","<p class='petit'>ou dentition (âge indicatif)</p>");["Dents de lait (< 15 mois)","2 dents (1 à 1,5 an)","4 dents (1,5 à 2 ans)","6 dents (2,5 à 3 ans)","8 dents, bouche faite (3 ans et +)","Bouche usée (âgé)"].forEach(o=>btn(o,()=>{a.dents=o;delete a.naissance;va(1);}));btn("Ignorer",()=>va(1));}
+  sz.insertAdjacentHTML("beforeend","<p class='petit'>ou dentition (âge indicatif)</p>");["Dents de lait","2 dents","4 dents","6 dents","8 dents","Bouche usée"].forEach(o=>btn(o,()=>{a.dents=o;delete a.naissance;va(1);}));btn("Ignorer",()=>va(1));}
  else if(k==="poids"||k==="mere"){const e=champ(k==="poids"?"number":"text",a[k]);btn("Suivant",()=>{a[k]=e.value.trim();va(1);});btn("Ignorer",()=>{delete a[k];va(1);});}
  else{const r=[a.boucle,a.categorie,a.race,a.dents||a.naissance,a.poids&&a.poids+" kg",a.etat,a.nec&&"NEC "+a.nec,a.mere&&"mère "+a.mere,a.type,photo&&"avec photo"].filter(Boolean);
   sz.insertAdjacentHTML("beforeend","<p>"+r.map(esc).join("<br>")+"</p>");btn("✅ Enregistrer et animal suivant",enregistrer);}
