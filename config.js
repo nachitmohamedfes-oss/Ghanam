@@ -1,5 +1,5 @@
 window.FB_CONFIG = {
-  apiKey: "COLLER_ICI_APIKEY",
+  apiKey: "AIzaSyDa_7RVw9vMb7nr3uZjWZL6NeHHGI2elFQ",
   authDomain: "ghanam-d2f22.firebaseapp.com",
   projectId: "ghanam-d2f22",
   storageBucket: "ghanam-d2f22.firebasestorage.app",
