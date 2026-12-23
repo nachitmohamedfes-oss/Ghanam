@@ -1383,5 +1383,50 @@ function rendre(){
 window.modLot=g=>{nom=lotsAff[g].nom;date=lotsAff[g].date;rendre();ed.scrollIntoView();};
 })();
 </script>
+<style>#doc{position:fixed;inset:0;z-index:99;background:#fff;color:#000;overflow:auto;padding:12px;display:none}#doc table{width:100%;border-collapse:collapse;font-size:12px}#doc td,#doc th{border:1px solid #999;padding:4px;text-align:left}#doc button,#docs button{width:auto;margin:3px;padding:8px 11px;font-size:14px}@media print{body.pr>*:not(#doc){display:none!important}#doc{position:static}#doc .no{display:none}}</style>
+<script>
+(function(){
+const $=i=>document.getElementById(i), esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const load=u=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/"+u;s.onload=ok;s.onerror=()=>{s.remove();ko();};document.head.appendChild(s);});
+let libs=null;
+const pret=()=>libs||(libs=load("jspdf@2.5.1/dist/jspdf.umd.min.js").then(()=>load("jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js")).catch(e=>{libs=null;throw e;}));
+function btn(t,f,p){const b=document.createElement("button");b.type="button";b.textContent=t;b.onclick=f;p.appendChild(b);return b;}
+const doc=document.createElement("div");doc.id="doc";document.body.appendChild(doc);
+window.addEventListener("afterprint",()=>document.body.classList.remove("pr"));
+function effectif(cat){
+ const p=derniersPoids();
+ const l=animaux.filter(a=>a.categorie===cat).sort((a,b)=>a.boucle.localeCompare(b.boucle,"fr",{numeric:true}));
+ return{titre:cat+(cat==="Brebis"?"":"s")+" : "+l.length,tables:[{head:["N°","Boucle","Race","Naissance / dents","Poids (kg)"],body:l.map((a,i)=>[i+1,a.boucle,a.race||"",a.naissance||a.dents||"",p[a.boucle]?p[a.boucle].w:""])}]};
+}
+function lots(){
+ const g={};luttes.filter(l=>l.lot).forEach(l=>{const k=l.lot+"|"+l.date;(g[k]=g[k]||[]).push(l);});
+ return{titre:"Lots de lutte",tables:Object.values(g).map(m=>({nom:m[0].lot+" - bélier "+m[0].belier+" - lutte le "+m[0].date+" - mise bas prévue le "+fmt(datePrevue(m[0].date))+" - "+m.length+" brebis",head:["N°","Brebis","Statut"],body:m.map((x,i)=>[i+1,x.brebis,x.statut])}))};
+}
+async function ouvrir(d){
+ const jour=new Date().toLocaleDateString("fr-FR"), tete=(cfg.nom||"Élevage")+(cfg.ville?" - "+cfg.ville:"");
+ doc.style.display="block";
+ doc.innerHTML="<div class='no' id='doc-b'></div><h3>"+esc(tete)+"</h3><p><b>"+esc(d.titre)+"</b> · "+jour+"</p>"+(d.tables.map(t=>(t.nom?"<p><b>"+esc(t.nom)+"</b></p>":"")+"<table><tr>"+t.head.map(h=>"<th>"+esc(h)+"</th>").join("")+"</tr>"+t.body.map(r=>"<tr>"+r.map(c=>"<td>"+esc(c)+"</td>").join("")+"</tr>").join("")+"</table>").join("")||"<p>Aucune donnée.</p>");
+ const barre=$("doc-b");
+ btn("✕ Fermer",()=>{doc.style.display="none";},barre);
+ btn("🖨 Imprimer",()=>{document.body.classList.add("pr");window.print();},barre);
+ const env=btn("Préparation du PDF…",null,barre);env.disabled=true;
+ try{
+  await pret();
+  const pdf=new jspdf.jsPDF();pdf.setFontSize(14);pdf.text(tete,14,14);pdf.setFontSize(11);pdf.text(d.titre+" - "+jour,14,21);
+  let y=26;d.tables.forEach(t=>{if(t.nom){const L=pdf.splitTextToSize(t.nom,180);if(y>260){pdf.addPage();y=15;}pdf.text(L,14,y+4);y+=4+L.length*5;}pdf.autoTable({startY:y,head:[t.head],body:t.body});y=pdf.lastAutoTable.finalY+6;});
+  const nom=(d.titre.split(" :")[0]+"_"+jour).replace(/[^A-Za-zÀ-ÿ0-9]+/g,"_")+".pdf";
+  const f=new File([pdf.output("blob")],nom,{type:"application/pdf"});
+  env.textContent="📤 Envoyer le PDF";env.disabled=false;
+  env.onclick=()=>{
+   if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:nom}).catch(()=>{});
+   else{const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=nom;a.click();}
+  };
+ }catch(e){env.textContent="PDF indisponible (internet ?)";}
+}
+const c=document.createElement("div");c.className="carte";c.id="docs";c.innerHTML="<b>Documents PDF</b><br>";$("p-bord").appendChild(c);
+[["Brebis","Brebis"],["Agneaux","Agneau"],["Agnelles","Agnelle"],["Béliers","Bélier"]].forEach(([t,k])=>btn(t,()=>ouvrir(effectif(k)),c));
+btn("Lots",()=>ouvrir(lots()),c);
+})();
+</script>
 </body>
 </html>
