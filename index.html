@@ -532,7 +532,7 @@ afficherLuttes = function(){
   lotsAff = Object.values(g);
   const el = document.getElementById("liste-lots"); if(!el) return;
   el.innerHTML = lotsAff.map((x, i) => { const n = s => x.l.filter(l => l.statut === s).length;
-    return `<div class="carte"><b>${x.nom}</b> · ${x.date} · bélier ${x.bel}<br><span class="petit">${x.l.length} brebis : ${n("En attente")} en attente · ${n("Gestante")} gestantes · ${n("Vide")} vides · ${n("Agnelée")} agnelées</span>${n("En attente") ? `<button onclick="lotGestant(${i})" style="margin-top:8px">Marquer le lot « gestant »</button>` : ""}<button class="mod" onclick="modLot(${i})" style="margin-top:8px;width:100%">✏️ Modifier le lot</button></div>`; }).join("");
+    return `<div class="carte"><b>${x.nom}</b> · ${x.date} · bélier ${x.bel}<br><span class="petit">${x.l.length} brebis : ${n("En attente")} en attente · ${n("Gestante")} gestantes · ${n("Vide")} vides · ${n("Agnelée")} agnelées</span>${n("En attente") ? `<button onclick="lotGestant(${i})" style="margin-top:8px">Marquer le lot « gestant »</button>` : ""}<button class="mod" onclick="modLot(${i})" style="margin-top:8px;width:100%">✏️ Modifier le lot</button><button class="mod" onclick="ratLot(${i})" style="margin-top:8px;width:100%">🌾 Calculer la ration</button></div>`; }).join("");
 };
 const remplirListes0 = remplirListes;
 remplirListes = function(){ remplirListes0(); remplirLot(); afficherPesLot(); apercuSoinLot(); };
@@ -986,7 +986,7 @@ function afficher(){
        ${photos[a.boucle] ? `<img class="thumb" src="${photos[a.boucle]}" onclick="agrandir('${a.boucle}')">` : `<div class="thumb vide" onclick="photoAnimal('${a.boucle}')">📷</div>`}
        <div style="flex:1"><b>${a.boucle}</b> — ${a.categorie}<br>
        <span class="petit">${a.race || "⚠ à compléter"}${a.naissance ? " · né(e) le " + a.naissance : ""}${a.mere ? " · mère " + a.mere : ""}${a.remarque ? "<br>📝 " + a.remarque.replace(/</g, "&lt;") : ""}</span></div>
-       <span style="display:flex;flex-direction:column;gap:6px"><button class="mod" onclick="editerAnimal(${a.id})">Modifier</button><button class="sup" onclick="supprimer(${a.id})">Suppr.</button></span>
+       <span style="display:flex;flex-direction:column;gap:6px"><button class="mod" onclick="editerAnimal(${a.id})">Modifier</button><button class="sup" onclick="supprimer(${a.id})">Suppr.</button><button class="mod" onclick="ratId(${a.id})">🌾 Ration</button></span>
      </div>`).join("");
   remplirListes();
 }
@@ -1315,7 +1315,7 @@ function enregistrer(){
  animaux.push(o);sauver();
  const p=parseFloat(String(a.poids||"").replace(",","."));if(p>0){pesees.push({id:Date.now()+1,boucle:o.boucle,date:new Date().toISOString().slice(0,10),poids:p});sauverPesees();afficherPesees();}
  if(photo)garderPhoto(o.boucle,photo);
- afficher();a={race:o.race};photo=null;i=0;rendre();alert("Animal "+o.boucle+" enregistré");
+ afficher();a={race:o.race};photo=null;i=0;rendre();const z=document.createElement("div");z.innerHTML="<p>✅ Animal "+esc(o.boucle)+" enregistré</p>";const c=btn("🌾 Calculer la ration",()=>{z.remove();ratAnimal(o.boucle);}),x=btn("Ignorer",()=>z.remove());c.onclick=()=>{z.remove();ratAnimal(o.boucle);};x.onclick=()=>z.remove();z.append(c,x);sz.prepend(z);
 }
 /* recherche */
 rb.innerHTML="<b>Rechercher un animal</b>";
@@ -1329,7 +1329,7 @@ function chercher(nums){
  let l=animaux.filter(x=>n.includes(net(x.boucle)));
  if(!l.length)l=animaux.filter(x=>{const b=net(x.boucle);return b.length>1&&n.some(v=>v.length>2&&(v.endsWith(b)||b.endsWith(v)));}).slice(0,5);
  const der=derniersPoids();
- r.innerHTML=l.length?l.map(x=>"<hr>"+(photos[x.boucle]?"<img src='"+photos[x.boucle]+"'>":"")+"<p><b>"+esc(x.boucle)+"</b> — "+esc(x.categorie)+"<br>Race : "+esc(x.race||"à compléter")+"<br>Âge : "+esc(x.naissance||x.dents||"non saisi")+(der[x.boucle]?"<br>Dernier poids : "+der[x.boucle].w+" kg ("+der[x.boucle].d+")":"")+(x.mere?"<br>Mère : "+esc(x.mere):"")+(x.remarque?"<br>📝 "+esc(x.remarque):"")+"</p>").join(""):"<p>Aucun animal trouvé.</p>";
+ r.innerHTML=l.length?l.map(x=>"<hr>"+(photos[x.boucle]?"<img src='"+photos[x.boucle]+"'>":"")+"<button class='bra' data-r='"+x.id+"' onclick='ratId(+this.dataset.r)'>🌾 Ration</button><p><b>"+esc(x.boucle)+"</b> — "+esc(x.categorie)+"<br>Race : "+esc(x.race||"à compléter")+"<br>Âge : "+esc(x.naissance||x.dents||"non saisi")+(der[x.boucle]?"<br>Dernier poids : "+der[x.boucle].w+" kg ("+der[x.boucle].d+")":"")+(x.mere?"<br>Mère : "+esc(x.mere):"")+(x.remarque?"<br>📝 "+esc(x.remarque):"")+"</p>").join(""):"<p>Aucun animal trouvé.</p>";
 }
 let ocr=null;
 async function lire(f){
@@ -1446,6 +1446,52 @@ function argent(){
 }
 c.appendChild(document.createElement("br"));
 [["Pesées et GMQ",croissance],["Feuille de pesée",feuille],["Santé",soins],["Finances",argent]].forEach(([t,f])=>btn(t,()=>ouvrir(f()),c));
+})();
+</script>
+<style>.bra{width:auto;margin:3px;padding:8px 11px;font-size:14px}#p-rat.ferme>*:not(#gate){display:none!important}#gate{display:none}#p-rat.ferme>#gate{display:block}body.ro .bra{display:none}</style>
+<script>
+(function(){
+const $=i=>document.getElementById(i), page=$("p-rat"), CODE="rat_code";
+let ouvert=false, attente=null;
+const jour=()=>new Date().toLocaleDateString("fr-FR");
+function btn(t,f,p){const b=document.createElement("button");b.type="button";b.className="bra";b.textContent=t;b.onclick=f;p.appendChild(b);return b;}
+/* code */
+const gate=document.createElement("div");gate.id="gate";gate.className="carte";page.prepend(gate);
+function porte(){
+ const c=localStorage.getItem(CODE);
+ gate.innerHTML="<b>🔒 Rations</b><p>"+(c?"Tapez votre code":"Choisissez un code à 4 chiffres")+"</p><input id='code' type='password' inputmode='numeric' maxlength='4'>";
+ btn("Valider",()=>{const v=$("code").value;if(!/^\d{4}$/.test(v))return alert("4 chiffres");if(c&&v!==c)return alert("Code faux");if(!c)localStorage.setItem(CODE,v);ouvert=true;page.classList.remove("ferme");envoyer();},gate);
+}
+page.classList.add("ferme");porte();
+new MutationObserver(()=>{if(!page.classList.contains("active")&&ouvert){ouvert=false;page.classList.add("ferme");porte();}}).observe(page,{attributes:true,attributeFilter:["class"]});
+const reg=document.createElement("div");reg.className="carte";reg.innerHTML="<b>Code des rations</b><br>";$("p-reg").appendChild(reg);
+btn("Changer le code",()=>{const c=localStorage.getItem(CODE);if(c&&prompt("Code actuel (si oublié, tapez OUBLI)")!==c){if(!confirm("Code incorrect. Code oublié : effacer le code ? Les rations sont conservées."))return;}localStorage.removeItem(CODE);ouvert=false;page.classList.add("ferme");porte();alert("Ouvrez Rations pour choisir un nouveau code");},reg);
+/* calcul prérempli */
+const info=document.createElement("div");info.className="carte";info.style.display="none";$("cadre-rat").before(info);
+function envoyer(){
+ if(!attente||!ouvert)return;
+ const f=$("cadre"),w=f&&f.contentWindow;
+ let pret=false;try{pret=!!w.eval("typeof render==='function'&&typeof D==='object'");}catch(e){}
+ if(!pret)return void setTimeout(envoyer,300);
+ const d=attente;attente=null;
+ w.eval("(function(d){const n=x=>String(x||'').toLowerCase().replace(/e$/,'');const i=D.races.findIndex(r=>r.c===0&&n(r.fr)===n(d.race));s=Object.assign({},s,{c:0,race:i,mode:s.mode||'beg',cat:d.cat,w:null,path:[],sex:d.cat==='Agneau'?'mâle':null,gmq:null});if(i>=0&&d.poids){const l=d.cat==='Agneau'?D.lamb.map(r=>r[2]):D.rows.filter(r=>r[0]===d.cat).map(r=>r[1]);const m=D.races[i];const ws=[...new Set(l)].filter(x=>x<=m.max&&(d.cat==='Agneau'||d.cat==='Agnelle'||x>=m.min));if(ws.length)s.w=ws.reduce((a,b)=>Math.abs(b-d.poids)<Math.abs(a-d.poids)?b:a);}SN=d.nom;NA=String(d.nb);render();})("+JSON.stringify(d)+")");
+}
+function calculer(titre,cat,liste){
+ if(!liste.length)return alert("Aucun animal");
+ const p=derniersPoids(), v=liste.map(a=>p[a.boucle]&&p[a.boucle].w).filter(x=>x>0), poids=v.length?v.reduce((s,x)=>s+x,0)/v.length:null;
+ const races=liste.map(a=>a.race).filter(Boolean), race=races.sort((a,b)=>races.filter(x=>x===b).length-races.filter(x=>x===a).length)[0]||"";
+ const etats=[...new Set(liste.map(a=>a.etat).filter(Boolean))], nec=liste.length===1&&liste[0].nec;
+ attente={cat:cat,race:race,poids:poids,nb:liste.length,nom:titre+" - "+jour()};
+ info.style.display="";
+ info.textContent=titre+" : "+liste.length+" tête(s), "+(race||"race à choisir")+", "+(poids?"poids moyen "+poids.toFixed(1)+" kg":"POIDS MANQUANT, à choisir")+(etats.length?", état : "+etats.join(" / "):"")+(nec?", NEC "+nec:"")+". Vérifiez la race, le poids et le stade ci-dessous.";
+ document.querySelector("nav [onclick*=\"'rat'\"], [onclick*=\"aller('rat'\"]").click();
+ envoyer();
+}
+window.ratAnimal=b=>{const a=animaux.find(x=>x.boucle===b);if(a)calculer("Boucle "+b,a.categorie,[a]);};
+window.ratId=id=>{const a=animaux.find(x=>x.id===id);if(a)ratAnimal(a.boucle);};
+window.ratLot=g=>{const L=lotsAff[g],b=new Set(luttes.filter(l=>l.lot===L.nom&&l.date===L.date).map(l=>l.brebis));calculer("Lot "+L.nom,"Brebis",animaux.filter(a=>b.has(a.boucle)));};
+const cats=document.createElement("div");cats.className="carte";cats.innerHTML="<b>🌾 Calculer pour une catégorie</b><br>";$("cadre-rat").before(cats);
+["Brebis","Bélier","Agnelle","Agneau"].forEach(k=>btn(k,()=>calculer(k,k,animaux.filter(a=>a.categorie===k)),cats));
 })();
 </script>
 </body>
