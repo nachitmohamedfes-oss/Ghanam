@@ -1426,6 +1426,26 @@ async function ouvrir(d){
 const c=document.createElement("div");c.className="carte";c.id="docs";c.innerHTML="<b>Documents PDF</b><br>";$("p-bord").appendChild(c);
 [["Brebis","Brebis"],["Agneaux","Agneau"],["Agnelles","Agnelle"],["Béliers","Bélier"]].forEach(([t,k])=>btn(t,()=>ouvrir(effectif(k)),c));
 btn("Lots",()=>ouvrir(lots()),c);
+const tri=(a,b)=>a.localeCompare(b,"fr",{numeric:true});
+function croissance(){
+ const par={};pesees.forEach(p=>(par[p.boucle]=par[p.boucle]||[]).push(p));
+ const g={}, rows=Object.keys(par).sort(tri).map(b=>{const h=par[b].slice().sort((x,y)=>x.date.localeCompare(y.date)),d=h[0],f=h[h.length-1],j=(dp(f.date)-dp(d.date))/86400000,m=j>0?Math.round((f.poids-d.poids)/j*1000):null,a=animaux.find(x=>x.boucle===b)||{};g[b]=m;return[b,a.categorie||"",d.date+" : "+d.poids,f.date+" : "+f.poids,m===null?"-":m];});
+ const L={};luttes.filter(l=>l.lot).forEach(l=>(L[l.lot+" ("+l.date+")"]=L[l.lot+" ("+l.date+")"]||[]).push(l.brebis));
+ const lotRows=Object.keys(L).map(n=>{const v=L[n].map(b=>g[b]).filter(x=>x!=null);return[n,v.length+"/"+L[n].length,v.length?Math.round(v.reduce((s,x)=>s+x,0)/v.length):"-"];});
+ const t=[{nom:"Par animal (poids en kg, GMQ en g/jour)",head:["Boucle","Catégorie","Première pesée","Dernière pesée","GMQ"],body:rows}];
+ if(lotRows.length)t.push({nom:"Par lot",head:["Lot","Animaux avec GMQ","GMQ moyen (g/j)"],body:lotRows});
+ return{titre:"Pesées et GMQ",tables:t};
+}
+function feuille(){return{titre:"Feuille de pesée - date : ____/____/______",tables:[{head:["Boucle","Catégorie","Dernier poids","Nouveau poids (kg)"],body:(()=>{const p=derniersPoids();return animaux.slice().sort((a,b)=>tri(a.boucle,b.boucle)).map(a=>[a.boucle,a.categorie,p[a.boucle]?p[a.boucle].w:"",""]);})()}]};}
+function soins(){return{titre:"Santé",tables:sante.length?[{head:["Date","Boucle","Type","Produit","Rappel"],body:sante.slice().sort((a,b)=>b.date.localeCompare(a.date)||tri(a.boucle,b.boucle)).map(s=>[s.date,s.boucle,s.type,s.produit,s.rappel||""])}]:[]};}
+function argent(){
+ const M={};finances.forEach(f=>{const m=f.date.slice(0,7),o=M[m]=M[m]||[0,0];o[f.type==="Vente"?0:1]+=+f.montant;});
+ const res=Object.keys(M).sort().map(m=>[m,M[m][0],M[m][1],M[m][0]-M[m][1]]), tot=res.reduce((s,r)=>[s[0]+r[1],s[1]+r[2]],[0,0]);
+ if(res.length)res.push(["TOTAL",tot[0],tot[1],tot[0]-tot[1]]);
+ return{titre:"Finances (DH)",tables:res.length?[{nom:"Résumé par mois",head:["Mois","Ventes","Dépenses","Solde"],body:res},{nom:"Détail",head:["Date","Type","Catégorie","Boucle","Montant","Note"],body:finances.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(f=>[f.date,f.type,f.categorie,f.boucle||"",f.montant,f.note||""])}]:[]};
+}
+c.appendChild(document.createElement("br"));
+[["Pesées et GMQ",croissance],["Feuille de pesée",feuille],["Santé",soins],["Finances",argent]].forEach(([t,f])=>btn(t,()=>ouvrir(f()),c));
 })();
 </script>
 </body>
