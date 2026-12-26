@@ -1569,5 +1569,54 @@ remplirListes();afficherLuttes();
 })();
 </script>
 <style>#acc img.ban{animation:vie 9s ease-in-out infinite alternate}@keyframes vie{from{transform:scale(1)}to{transform:scale(1.06) translateY(-3px)}}#acc{overflow:hidden}</style>
+<script>
+(function(){
+const $=i=>document.getElementById(i);
+const M=["janv","févr","mars","avr","mai","juin","juil","août","sept","oct","nov","déc"];
+const natif=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value");
+const fr=v=>v?v.split("-").reverse().join("/"):"choisir";
+function habiller(inp){
+ if(inp.dataset.roue) return; inp.dataset.roue="1";
+ const b=document.createElement("button");b.type="button";b.style.cssText="display:block;width:100%;margin:4px 0;padding:11px;background:#fff;color:#1f4d36;border:1px solid #bbb;border-radius:10px;font-size:15px";
+ const maj=()=>b.textContent="📅 "+fr(natif.get.call(inp));
+ Object.defineProperty(inp,"value",{configurable:true,get:()=>natif.get.call(inp),set:v=>{natif.set.call(inp,v);maj();}});
+ inp.style.display="none";inp.after(b);maj();
+ b.onclick=e=>{e.preventDefault();ouvrir(inp);};
+}
+function ouvrir(inp){
+ const now=new Date(), d0=inp.value?new Date(inp.value+"T12:00"):now;
+ const f=document.createElement("div");f.id="roues";f.style.cssText="position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:flex;align-items:flex-end";
+ const p=document.createElement("div");p.style.cssText="background:#fff;color:#000;width:100%;padding:12px 12px calc(16px + env(safe-area-inset-bottom,0px));border-radius:16px 16px 0 0";
+ const box=document.createElement("div");box.style.cssText="display:flex;gap:6px;margin:6px 0";p.append("Faites défiler",box);f.appendChild(p);document.body.appendChild(f);
+ const col=(vals,txt,sel)=>{const c=document.createElement("div");c.className="roue";c.style.cssText="flex:1;height:132px;overflow-y:auto;scroll-snap-type:y mandatory;border:1px solid #ccc;border-radius:10px;text-align:center;overscroll-behavior:contain";
+  const vide=()=>{const v=document.createElement("div");v.style.height="44px";c.appendChild(v);};vide();
+  vals.forEach((v,n)=>{const x=document.createElement("div");x.textContent=txt(v);x.style.cssText="height:44px;line-height:44px;scroll-snap-align:center";x.onclick=()=>c.scrollTo({top:n*44,behavior:"smooth"});c.appendChild(x);});vide();box.appendChild(c);
+  const idx=()=>Math.max(0,Math.min(vals.length-1,Math.round(c.scrollTop/44)));
+  const marque=()=>[...c.children].forEach((x,n)=>{const on=n===idx()+1;x.style.background=on?"#f6ead2":"";x.style.fontWeight=on?"700":"";});
+  c.onscroll=marque;c.scrollTop=Math.max(0,vals.indexOf(sel))*44;marque();return()=>vals[idx()];};
+ const J=col([...Array(31)].map((_,n)=>n+1),v=>v,d0.getDate()), Mo=col([...Array(12)].map((_,n)=>n),v=>M[v],d0.getMonth());
+ const A=col([...Array(19)].map((_,n)=>now.getFullYear()+2-n),v=>v,d0.getFullYear());
+ const poser=v=>{inp.value=v;inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}));f.remove();};
+ const btn=(t,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.style.cssText="width:auto;margin:4px;padding:10px 16px";b.onclick=fn;p.appendChild(b);};
+ btn("✅ OK",()=>{const y=A(),m=Mo(),j=Math.min(J(),new Date(y,m+1,0).getDate());poser(y+"-"+String(m+1).padStart(2,"0")+"-"+String(j).padStart(2,"0"));});
+ btn("Effacer",()=>poser(""));btn("Annuler",()=>f.remove());
+}
+const tous=()=>document.querySelectorAll('input[type="date"]:not([data-roue])').forEach(habiller);
+tous();new MutationObserver(tous).observe(document.body,{childList:true,subtree:true});
+/* poids dans la modification */
+const ref=$("e-mere"); const lab=document.createElement("label");lab.textContent="Poids vif (kg)";
+const poids=document.createElement("input");poids.id="e-poids";poids.type="number";poids.inputMode="decimal";poids.step="0.1";ref.after(lab,poids);
+let initial="";
+const ed=editerAnimal; editerAnimal=function(id){ed(id);const a=animaux.find(x=>x.id===id);if(!a)return;const d=derniersPoids()[a.boucle];initial=d?String(d.w):"";poids.value=initial;};
+const sv=enregistrerEdition; enregistrerEdition=function(){
+ const a=animaux.find(x=>x.id===editId), v=parseFloat(poids.value), change=poids.value!==initial;
+ sv();
+ if(!a||editId!==null&&$("edit-card").style.display!=="none")return;
+ if(change&&v>0){const j=new Date().toLocaleDateString("sv"), x=pesees.find(p=>p.boucle===a.boucle&&p.date===j);
+  if(x)x.poids=v;else pesees.push({id:Date.now(),boucle:a.boucle,date:j,poids:v});
+  sauverPesees();afficherPesees();afficher();afficherBord();}
+};
+})();
+</script>
 </body>
 </html>
