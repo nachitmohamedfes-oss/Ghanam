@@ -1618,5 +1618,47 @@ const sv=enregistrerEdition; enregistrerEdition=function(){
 };
 })();
 </script>
+<style>#abo{margin:8px;padding:10px;border-radius:10px;background:#fdecc8;color:#000;display:none;text-align:center}body.bloque #p-rat>*{display:none!important}</style>
+<script>
+(function(){
+const J=864e5, L=()=>{try{return JSON.parse(localStorage.getItem("lic")||"null");}catch(e){return null;}};
+const bar=document.createElement("div");bar.id="abo";document.querySelector("header").after(bar);
+function etat(){
+ const l=L(), n=Date.now();
+ if(!l) return [false,"Créez votre compte ou connectez-vous : ⚙ → Synchronisation en ligne."];
+ if(n<l.max-J) return [false,"Date du téléphone incorrecte. Corrigez-la puis connectez internet."];
+ if(!l.fin) return [false,"Compte en attente d’activation. Contactez votre conseiller."];
+ if(n>l.fin) return [false,"Abonnement terminé : lecture seule. Contactez votre conseiller."];
+ if(n-l.vu>30*J) return [false,"Connectez internet pour vérifier votre abonnement."];
+ const r=Math.ceil((l.fin-n)/J); return [true,r<=7?"Votre abonnement se termine dans "+r+" jour(s).":""];
+}
+function afficher_(){const [ok,m]=etat();document.body.classList.toggle("bloque",!ok);bar.textContent=m;bar.style.display=m?"block":"none";const l=L();if(l&&Date.now()>l.max){l.max=Date.now();localStorage.setItem("lic",JSON.stringify(l));}}
+async function verifier(){
+ try{
+  if(!FB_CFG.apiKey) return;
+  await fbInit(); const u=FS.auth.currentUser;
+  if(!u){localStorage.removeItem("lic");return afficher_();}
+  const d=await FS.Fi.getDocFromServer(FS.Fi.doc(FS.db,"abonnements",u.uid));
+  localStorage.setItem("lic",JSON.stringify({uid:u.uid,fin:d.exists()?d.data().fin.toMillis():0,vu:Date.now(),max:Date.now()}));
+ }catch(e){}
+ afficher_();
+}
+["sauver","sauverPesees","sauverLuttes","sauverSante","sauverFinances","garderPhoto"].forEach(n=>{
+ const f=window[n]; if(typeof f!=="function") return;
+ window[n]=function(){const [ok,m]=etat();if(ok)return f.apply(this,arguments);alert(m);setTimeout(()=>location.reload(),50);};
+});
+const push=syPush;
+syPush=async function(){
+ if(!FS||!FS.auth.currentUser) return;
+ await verifier();
+ if(etat()[0]) return push();
+ const u=FS.auth.currentUser; await FS.Fi.setDoc(FS.Fi.doc(FS.db,"farms",u.uid),{nom:cfg.nom||"",ville:cfg.ville||"",email:u.email||"",t:Date.now(),total:animaux.length,alertes:[]},{merge:true});
+};
+const out=syDeconnexion; syDeconnexion=async function(){await out();localStorage.removeItem("lic");afficher_();};
+window.addEventListener("online",verifier);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)verifier();});
+afficher_(); verifier();
+})();
+</script>
 </body>
 </html>
